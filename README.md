@@ -1,30 +1,55 @@
 # rust-mcp
 
-A hello-world [MCP](https://modelcontextprotocol.io) server in Rust, built with the official
-[rust-sdk](https://github.com/modelcontextprotocol/rust-sdk) (`rmcp`). Its one tool, `hello`,
-returns a JSON object in `structuredContent` and advertises a matching `outputSchema`.
+The same hello-world [MCP](https://modelcontextprotocol.io) server, written with two Rust libraries:
+
+| Folder | Library |
+|---|---|
+| [`rmcp/`](rmcp/src/main.rs) | [rmcp](https://github.com/modelcontextprotocol/rust-sdk), the official SDK |
+| [`turbomcp/`](turbomcp/src/main.rs) | [TurboMCP](https://github.com/Epistates/turbomcp) 4.0 (release candidate) |
+
+Each has one tool, `hello`, which returns a JSON object in `structuredContent` and advertises a
+matching `outputSchema` in `tools/list`.
 
 ## Run
 
+Requires Rust 1.95 or later. Both servers speak MCP over stdio.
+
 ```sh
+cargo test --workspace
 cargo build --release
-claude mcp add rust-mcp -- "$PWD/target/release/rust-mcp"   # Claude Code
-npx @modelcontextprotocol/inspector ./target/release/rust-mcp # or the MCP Inspector
+
+# Claude Code
+claude mcp add hello-rmcp -- "$PWD/target/release/hello-rmcp"
+claude mcp add hello-turbomcp -- "$PWD/target/release/hello-turbomcp"
+
+# or the MCP Inspector
+npx @modelcontextprotocol/inspector ./target/release/hello-rmcp
 ```
 
-The server speaks MCP over stdio. Run the tests with `cargo test`.
+## What differs
 
-## How it works
+In both, returning `Json<T>` generates `outputSchema` from `T` and fills in `structuredContent`.
+The main difference is how tool input is declared.
 
-The tool returns `Json<T>`, where `T` derives `Serialize` and `JsonSchema`. The SDK generates
-`outputSchema` from the type and serializes the value into `structuredContent`:
+rmcp takes a struct, whose derived schema becomes `inputSchema`:
 
 ```rust
-#[tool(description = "Say hello and return the greeting as structured JSON")]
 fn hello(&self, Parameters(req): Parameters<HelloRequest>) -> Json<HelloResponse>
 ```
 
-Calling `hello` with `{"name": "Ferris"}` returns:
+TurboMCP builds `inputSchema` from the function's parameters:
+
+```rust
+async fn hello(
+    &self,
+    #[description("Who to greet. Defaults to \"world\".")] name: Option<String>,
+) -> McpResult<Json<HelloResponse>>
+```
+
+## Result
+
+Calling `hello` with `{"name": "Ferris"}` returns this from either server. The text block repeats
+the JSON for clients that don't read `structuredContent`; its key order may vary.
 
 ```json
 {
@@ -35,5 +60,3 @@ Calling `hello` with `{"name": "Ferris"}` returns:
   "isError": false
 }
 ```
-
-The SDK also includes the JSON as text, for clients that don't read `structuredContent`.
